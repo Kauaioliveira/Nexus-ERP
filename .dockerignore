@@ -7,4 +7,5 @@
 !**/.env.example
 .git
 dump.rdb
+backups
 *.tsbuildinfo

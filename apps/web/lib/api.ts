@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { clientIpHeaders } from './client-ip';
 import { ACCESS_TOKEN_COOKIE } from './constants';
 
 export class ApiError extends Error {
@@ -24,6 +25,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...(await clientIpHeaders()),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init.headers,
     },

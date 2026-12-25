@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ACCESS_TOKEN_COOKIE, AUTH_COOKIE_OPTIONS, REFRESH_TOKEN_COOKIE } from '@/lib/constants';
+import { clientIpHeaders } from '@/lib/client-ip';
 import { ActionState } from '@/lib/types';
 
 interface LoginResponse {
@@ -20,7 +21,7 @@ export async function loginAction(_prevState: ActionState, formData: FormData): 
 
   const response = await fetch(`${process.env.API_URL}/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
     body: JSON.stringify({ email, password }),
     cache: 'no-store',
   });
@@ -51,7 +52,7 @@ export async function logoutAction(): Promise<void> {
   if (refreshToken) {
     await fetch(`${process.env.API_URL}/auth/logout`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     }).catch(() => undefined);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ACCESS_TOKEN_COOKIE, AUTH_COOKIE_OPTIONS, REFRESH_TOKEN_COOKIE } from './lib/constants';
+import { forwardedFor } from './lib/client-ip';
 import { isTokenExpired } from './lib/jwt';
 
 const PROTECTED_PREFIX = '/dashboard';
@@ -9,11 +10,14 @@ interface RefreshResponse {
   refreshToken: string;
 }
 
-async function tryRefresh(refreshToken: string): Promise<RefreshResponse | null> {
+async function tryRefresh(
+  refreshToken: string,
+  requestHeaders: Headers,
+): Promise<RefreshResponse | null> {
   try {
     const res = await fetch(`${process.env.API_URL}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...forwardedFor(requestHeaders) },
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     });
@@ -43,7 +47,7 @@ export async function proxy(request: NextRequest) {
   let effectiveAccessToken = accessToken;
 
   if ((!accessToken || isTokenExpired(accessToken)) && refreshToken) {
-    const refreshed = await tryRefresh(refreshToken);
+    const refreshed = await tryRefresh(refreshToken, request.headers);
 
     if (refreshed) {
       effectiveAccessToken = refreshed.accessToken;

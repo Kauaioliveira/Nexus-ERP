@@ -5,7 +5,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: 'Nexus ERP', template: '%s | Nexus ERP' },
+  title: { default: 'Portuno ERP', template: '%s | Portuno ERP' },
   description:
     'ERP para lojas: vendas (PDV), estoque, compras, clientes, financeiro e emissão fiscal.',
 };

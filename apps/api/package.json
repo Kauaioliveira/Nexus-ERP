@@ -2,7 +2,7 @@
   "name": "@nexus-erp/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Nexus ERP API - NestJS",
+  "description": "Portuno ERP API - NestJS",
   "scripts": {
     "build": "nest build",
     "start": "node dist/main",

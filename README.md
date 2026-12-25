@@ -1,4 +1,4 @@
-# Nexus ERP
+# Portuno ERP
 
 ERP web multiusuario para lojas: ponto de venda (PDV), clientes, fornecedores, pedidos de
 compra, estoque com custo medio, contas a pagar e a receber, fluxo de caixa, relatorios de

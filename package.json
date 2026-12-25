@@ -2,7 +2,7 @@
   "name": "nexus-erp",
   "private": true,
   "version": "0.1.0",
-  "description": "Nexus ERP - sistema web de controle de estoque multiusuario com emissao fiscal integrada.",
+  "description": "Portuno ERP - sistema web de controle de estoque multiusuario com emissao fiscal integrada.",
   "workspaces": [
     "apps/*"
   ],

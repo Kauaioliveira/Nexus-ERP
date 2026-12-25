@@ -74,7 +74,7 @@ export function Sidebar({ role }: { role: Role }) {
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
           N
         </span>
-        <span className="text-lg font-semibold tracking-tight text-slate-900">Nexus ERP</span>
+        <span className="text-lg font-semibold tracking-tight text-slate-900">Portuno ERP</span>
       </div>
       <nav
         className="flex gap-1 overflow-x-auto px-3 py-2 sm:flex-1 sm:flex-col sm:gap-4 sm:overflow-y-auto sm:py-2"

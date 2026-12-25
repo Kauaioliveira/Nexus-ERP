@@ -67,6 +67,12 @@ cp apps/api/.env.example apps/api/.env
 docker compose up -d --build     # postgres, redis, api (aplica migracoes ao subir) e web
 ```
 
+### Em producao
+
+`docker-compose.prod.yml` sobe o sistema num servidor com HTTPS (Caddy), banco e Redis sem
+porta publica, segredos obrigatorios e backup diario. Passo a passo em
+[docs/PUBLICAR-NO-SERVIDOR.md](docs/PUBLICAR-NO-SERVIDOR.md).
+
 ### Migracoes
 
 O schema evolui por migracoes versionadas em `apps/api/prisma/migrations`. Em
@@ -246,8 +252,8 @@ baixa → cancelamento → relatorio) num banco real. Rode-os num banco descarta
   `forbidNonWhitelisted` no `ValidationPipe` global, rejeita campos nao esperados).
 - Senhas com hash `argon2`; refresh tokens opacos, hash SHA-256 no banco e rotacionados a
   cada uso.
-- Rate limiting global (`@nestjs/throttler`, 100 req/min) com limite mais restrito no login
-  (5/min) e headers de seguranca (Helmet) na API.
+- Rate limiting (`@nestjs/throttler`): 100 req/min por usuario em cada rota; no login, 5/min
+  por conta e 30/min por IP. Headers de seguranca (Helmet) na API.
 - Headers de seguranca tambem no Next.js (`X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy`); tokens de sessao em cookies `httpOnly` + `sameSite=lax`.
 - CI roda typecheck, lint, testes unitarios (com cobertura), migracoes + testes e2e contra

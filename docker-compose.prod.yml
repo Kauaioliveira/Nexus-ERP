@@ -1,0 +1,154 @@
+# Producao num servidor unico (VPS). Passo a passo: docs/PUBLICAR-NO-SERVIDOR.md
+#
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+#
+# So o Caddy publica portas. Banco, Redis e API ficam na rede interna do
+# Docker, sem acesso pela internet. Variavel obrigatoria faltando (":?")
+# impede a subida, em vez de cair num valor padrao inseguro.
+name: nexus-erp-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no .env.prod}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:3333/v1
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: &api-environment
+      NODE_ENV: production
+      PORT: 3333
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.prod}@postgres:5432/nexus_erp?schema=public
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: https://${DOMAIN}
+      # A API so e alcancavel pela rede interna, entao da para confiar no
+      # IP do cliente repassado pelo web.
+      TRUST_PROXY: uniquelocal
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina JWT_ACCESS_SECRET no .env.prod}
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina JWT_REFRESH_SECRET no .env.prod}
+      JWT_REFRESH_EXPIRES_IN: 7d
+      FISCAL_PROVIDER: sandbox
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3333/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+    logging: *logging
+
+  # Cria o primeiro administrador. Roda so quando chamado:
+  #   docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm create-admin
+  create-admin:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles: ['tools']
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *api-environment
+      SEED_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: ['node', 'dist-seed/seed.js']
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: nexus_erp
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nexus -d nexus_erp']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # appendonly: a fila de notas sobrevive a um reinicio.
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # Um backup ao subir e outro a cada 24 h, em ./backups.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: nexus
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: nexus_erp
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    entrypoint: ['/bin/sh', '/scripts/backup.sh']
+    command: ['loop']
+    init: true
+    volumes:
+      - ./deploy:/scripts:ro
+      - ./backups:/backups
+    healthcheck:
+      # Doente se nao houver backup das ultimas 25 h.
+      test: ['CMD-SHELL', 'test -n "$$(find /backups -name "nexus-*.dump" -mmin -1500)"']
+      interval: 5m
+      start_period: 2m
+    logging: *logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

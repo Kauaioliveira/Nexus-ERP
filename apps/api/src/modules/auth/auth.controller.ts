@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { LoginRateLimit } from '../../common/guards/rate-limit.guard';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -15,7 +15,7 @@ export class AuthController {
   ) {}
 
   // Rate limit mais restrito no login para dificultar forca bruta de senha.
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @LoginRateLimit()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {

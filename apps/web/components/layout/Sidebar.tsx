@@ -72,7 +72,7 @@ export function Sidebar({ role }: { role: Role }) {
     <aside className="no-print border-b border-slate-200 bg-white sm:sticky sm:top-0 sm:flex sm:h-screen sm:w-64 sm:shrink-0 sm:flex-col sm:border-b-0 sm:border-r">
       <div className="hidden items-center gap-2 px-6 py-5 sm:flex">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-          N
+          P
         </span>
         <span className="text-lg font-semibold tracking-tight text-slate-900">Portuno ERP</span>
       </div>

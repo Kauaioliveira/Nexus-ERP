@@ -9,7 +9,7 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3333;
   await app.listen(port);
-  new Logger('Bootstrap').log(`Nexus ERP API rodando em http://localhost:${port}`);
+  new Logger('Bootstrap').log(`Portuno ERP API rodando em http://localhost:${port}`);
 }
 
 bootstrap();

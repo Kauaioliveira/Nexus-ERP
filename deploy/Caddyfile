@@ -1,0 +1,18 @@
+{
+	servers {
+		# Com a Cloudflare na frente, liste as faixas de IP dela em
+		# TRUSTED_PROXIES; sem isso o IP visto seria o da Cloudflare.
+		trusted_proxies static {$TRUSTED_PROXIES}
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+# HTTPS automatico (Let's Encrypt), com redirecionamento de http para https.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:3000 {
+		# Sobrescreve qualquer X-Real-IP enviado pelo navegador.
+		header_up X-Real-IP {client_ip}
+	}
+}

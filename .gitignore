@@ -14,6 +14,7 @@ out/
 .env.local
 .env.*.local
 !.env.example
+.env.prod
 
 # Logs
 npm-debug.log*
@@ -40,3 +41,6 @@ Thumbs.db
 
 # Redis local
 dump.rdb
+
+# Backups do banco em producao
+/backups/

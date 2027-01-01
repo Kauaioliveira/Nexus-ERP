@@ -2,7 +2,7 @@
   "name": "@nexus-erp/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Nexus ERP API - NestJS",
+  "description": "Portuno ERP API - NestJS",
   "scripts": {
     "build": "nest build",
     "start": "node dist/main",
@@ -14,11 +14,12 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node --transpile-only prisma/seed.ts",
-    "seed:demo": "ts-node --transpile-only prisma/seed-demo.ts"
+    "seed:demo": "ts-node --transpile-only src/demo/seed-demo.ts"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.5",

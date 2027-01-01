@@ -1,0 +1,62 @@
+# Demonstracao publica, com dados ficticios. Usa junto com o de producao:
+#
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.demo.yml up -d --build
+#
+# Nome de projeto e banco proprios: nunca compartilha dados com uma loja real.
+name: portuno-demo
+
+services:
+  web:
+    environment:
+      DEMO_MODE: 'true'
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?defina DEMO_PASSWORD no .env.prod}
+
+  api:
+    environment: &demo-environment
+      DEMO_MODE: 'true'
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres:5432/portuno_demo?schema=public
+
+  # Recria os dados ao subir e a cada DEMO_RESET_HOURS. O script so roda em
+  # banco com nome terminado em "_demo".
+  demo-reset:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *demo-environment
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      FISCAL_PROVIDER: sandbox
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+      DEMO_RESET_HOURS: ${DEMO_RESET_HOURS:-6}
+    init: true
+    command: ['sh', 'deploy/demo-reset.sh']
+    volumes:
+      - ./deploy:/app/apps/api/deploy:ro
+    healthcheck:
+      # Doente se a ultima recriacao que deu certo estiver atrasada.
+      test: ['CMD-SHELL', 'test -n "$$(find /tmp/demo-ok -mmin -$$((DEMO_RESET_HOURS * 60 + 30)))"']
+      interval: 5s
+      retries: 24
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+  postgres:
+    environment:
+      POSTGRES_DB: portuno_demo
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nexus -d portuno_demo']
+
+  # Dados ficticios e descartaveis: sem backup.
+  backup:
+    profiles: ['nunca']

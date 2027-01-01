@@ -3,6 +3,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ACCESS_TOKEN_COOKIE, AUTH_COOKIE_OPTIONS, REFRESH_TOKEN_COOKIE } from '@/lib/constants';
+import { clientIpHeaders } from '@/lib/client-ip';
+import { DEMO_ACCOUNTS, isDemoMode } from '@/lib/demo';
 import { ActionState } from '@/lib/types';
 
 interface LoginResponse {
@@ -18,9 +20,24 @@ export async function loginAction(_prevState: ActionState, formData: FormData): 
     return { error: 'Informe e-mail e senha.' };
   }
 
+  return signIn(email, password);
+}
+
+// Entrada sem cadastro da demonstracao publica. A senha fica so no servidor.
+export async function demoLoginAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const password = process.env.DEMO_PASSWORD;
+  if (!(await isDemoMode()) || !password) {
+    return { error: 'A demonstração não está disponível.' };
+  }
+
+  const account = formData.get('account') === 'operator' ? 'operator' : 'admin';
+  return signIn(DEMO_ACCOUNTS[account], password);
+}
+
+async function signIn(email: string, password: string): Promise<ActionState> {
   const response = await fetch(`${process.env.API_URL}/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
     body: JSON.stringify({ email, password }),
     cache: 'no-store',
   });
@@ -51,7 +68,7 @@ export async function logoutAction(): Promise<void> {
   if (refreshToken) {
     await fetch(`${process.env.API_URL}/auth/logout`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     }).catch(() => undefined);

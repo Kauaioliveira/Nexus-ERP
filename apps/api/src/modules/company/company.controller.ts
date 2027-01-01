@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { BlockedInDemo } from '../../demo/blocked-in-demo.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CompanyService } from './company.service';
 import { UpdateCompanySettingsDto } from './dto/update-company-settings.dto';
@@ -20,6 +21,7 @@ export class CompanyController {
 
   @Patch()
   @Roles(Role.ADMIN)
+  @BlockedInDemo()
   update(@Body() dto: UpdateCompanySettingsDto) {
     return this.companyService.update(dto);
   }

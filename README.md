@@ -75,6 +75,12 @@ docker compose up -d --build     # postgres, redis, api (aplica migracoes ao sub
 porta publica, segredos obrigatorios e backup diario. Passo a passo em
 [docs/PUBLICAR-NO-SERVIDOR.md](docs/PUBLICAR-NO-SERVIDOR.md).
 
+### Demonstracao publica
+
+Com `docker-compose.demo.yml` junto, o visitante entra sem cadastro, ve um aviso de dados
+ficticios em todas as telas, nao altera usuarios nem dados da empresa, e tudo e recriado de
+tempos em tempos. Veja [docs/DEMONSTRACAO.md](docs/DEMONSTRACAO.md).
+
 ### Migracoes
 
 O schema evolui por migracoes versionadas em `apps/api/prisma/migrations`. Em

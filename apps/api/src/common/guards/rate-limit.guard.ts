@@ -11,6 +11,7 @@ import {
   ThrottlerStorage,
 } from '@nestjs/throttler';
 import { Request } from 'express';
+import { isDemoMode } from '../../demo/demo-mode';
 
 const ONE_MINUTE = 60_000;
 const LOGIN_ROUTE = 'rate-limit:login';
@@ -79,7 +80,8 @@ export class RateLimitGuard extends ThrottlerGuard {
         const { sub } = await this.jwtService.verifyAsync<{ sub?: string }>(token, {
           secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
         });
-        if (sub) return `user:${sub}`;
+        // Na demonstracao, todos os visitantes usam as mesmas contas.
+        if (sub) return isDemoMode() ? `user:${sub}:${req.ip}` : `user:${sub}`;
       } catch {
         // Token invalido ou expirado: cai no limite por IP.
       }

@@ -103,7 +103,12 @@ jobs:
           node -e "require('argon2').hash('ci').then(() => console.log('argon2 ok'))"
 
   docker:
-    runs-on: ubuntu-latest
+    # ARM tambem: e a arquitetura de servidores como o Oracle Ampere.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f apps/api/Dockerfile -t nexus-erp-api .
@@ -119,6 +124,7 @@ jobs:
             echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
             echo ADMIN_EMAIL=admin@ci.local
             echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "DEMO_PASSWORD=$(openssl rand -hex 32)"
           } > .env.prod
           erp() { docker compose --env-file .env.prod -f docker-compose.prod.yml "$@"; }
           erp up -d --build --wait || { erp logs; exit 1; }
@@ -126,3 +132,12 @@ jobs:
           erp run --rm backup once
           curl --fail --silent --show-error --insecure --output /dev/null \
             --retry 10 --retry-delay 2 --retry-all-errors https://localhost/login
+          erp down
+      - name: Subir a demonstracao (docker-compose.demo.yml)
+        run: |
+          demo() { docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.demo.yml "$@"; }
+          demo up -d --build --wait --wait-timeout 300 || { demo logs; exit 1; }
+          curl --fail --silent --show-error --insecure \
+            --retry 10 --retry-delay 2 --retry-all-errors https://localhost/login > login.html
+          grep -q 'Entrar como administrador' login.html
+          demo exec -T postgres psql -U nexus -d portuno_demo -Atc 'select count(*) from sales' | grep -qE '^[1-9]'

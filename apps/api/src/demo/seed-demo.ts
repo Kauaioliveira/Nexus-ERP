@@ -2,18 +2,22 @@ import { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FiscalModel, PaymentMethod, PrismaClient, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
-import { AppModule } from '../src/app.module';
-import { CustomersService } from '../src/modules/customers/customers.service';
-import { FinancialService } from '../src/modules/financial/financial.service';
-import { PurchasesService } from '../src/modules/purchases/purchases.service';
-import { SalesService } from '../src/modules/sales/sales.service';
+import { AppModule } from '../app.module';
+import { CustomersService } from '../modules/customers/customers.service';
+import { FinancialService } from '../modules/financial/financial.service';
+import { PurchasesService } from '../modules/purchases/purchases.service';
+import { SalesService } from '../modules/sales/sales.service';
+import { assertDemoDatabase, clearBusinessData } from './demo-reset';
+import { DEMO_ADMIN_EMAIL, DEMO_OPERATOR_EMAIL, isDemoMode } from './demo-mode';
 
 // Popula o banco com dados FICTICIOS para demonstracao e desenvolvimento:
 // categorias, produtos, fornecedores, clientes, compras recebidas, vendas
 // espalhadas pelos ultimos 30 dias e algumas despesas. Passa pelos mesmos
 // services da API, entao estoque, custo medio e financeiro ficam coerentes.
 //
-// Uso: npm run seed:demo --workspace=apps/api (nunca em producao).
+// Uso:
+//   npm run seed:demo --workspace=apps/api   desenvolvimento, so em banco sem vendas
+//   node dist/demo/seed-demo.js --reset      demonstracao publica: apaga e recria tudo
 
 const prisma = new PrismaClient();
 const DAY = 86_400_000;
@@ -27,43 +31,66 @@ function random(): number {
 const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') {
+  const reset = process.argv.includes('--reset');
+  if (reset) {
+    await assertDemoDatabase(prisma);
+  } else if (process.env.NODE_ENV === 'production') {
     throw new Error('seed-demo nao roda com NODE_ENV=production.');
-  }
-  if ((await prisma.sale.count()) > 0) {
+  } else if ((await prisma.sale.count()) > 0) {
     console.log('O banco ja tem vendas; seed de demonstracao ignorado.');
     return;
   }
 
-  const passwordHash = await argon2.hash(process.env.SEED_ADMIN_PASSWORD ?? 'TrocarEssaSenha123');
-  const admin = await prisma.user.upsert({
-    where: { email: process.env.SEED_ADMIN_EMAIL ?? 'admin@nexuserp.local' },
-    update: {},
-    create: {
-      email: process.env.SEED_ADMIN_EMAIL ?? 'admin@nexuserp.local',
-      name: process.env.SEED_ADMIN_NAME ?? 'Administrador',
-      role: Role.ADMIN,
-      passwordHash,
-    },
-  });
-  await prisma.user.upsert({
-    where: { email: 'caixa@nexuserp.local' },
-    update: {},
-    create: {
-      email: 'caixa@nexuserp.local',
-      name: 'Operador de Caixa',
-      role: Role.OPERATOR,
-      passwordHash,
-    },
-  });
+  const accounts = demoAccounts();
+  const passwordHash = await argon2.hash(accounts.password);
+  const [admin] = await Promise.all(
+    accounts.users.map(({ email, name, role }) =>
+      prisma.user.upsert({
+        where: { email },
+        // Fora da demonstracao, um usuario que ja existe fica como esta.
+        update: reset ? { name, role, active: true, passwordHash } : {},
+        create: { email, name, role, passwordHash },
+      }),
+    ),
+  );
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   try {
+    // So apaga depois que a aplicacao subiu: se faltar configuracao, a
+    // demonstracao anterior continua no ar.
+    if (reset) await clearBusinessData(prisma);
     await populate(app, admin.id);
   } finally {
     await app.close();
   }
-  console.log('Dados de demonstracao criados. Login: admin@nexuserp.local / caixa@nexuserp.local');
+  console.log(
+    `Dados de demonstracao criados. Login: ${accounts.users.map((user) => user.email).join(' / ')}`,
+  );
+}
+
+function demoAccounts() {
+  if (isDemoMode()) {
+    const password = process.env.DEMO_PASSWORD;
+    if (!password) throw new Error('Defina DEMO_PASSWORD.');
+    return {
+      password,
+      users: [
+        { email: DEMO_ADMIN_EMAIL, name: 'Visitante Administrador', role: Role.ADMIN },
+        { email: DEMO_OPERATOR_EMAIL, name: 'Visitante Caixa', role: Role.OPERATOR },
+      ],
+    };
+  }
+  return {
+    password: process.env.SEED_ADMIN_PASSWORD ?? 'TrocarEssaSenha123',
+    users: [
+      {
+        email: process.env.SEED_ADMIN_EMAIL ?? 'admin@nexuserp.local',
+        name: process.env.SEED_ADMIN_NAME ?? 'Administrador',
+        role: Role.ADMIN,
+      },
+      { email: 'caixa@nexuserp.local', name: 'Operador de Caixa', role: Role.OPERATOR },
+    ],
+  };
 }
 
 async function populate(app: INestApplicationContext, adminId: string) {

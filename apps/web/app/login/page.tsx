@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
+import { isDemoMode } from '@/lib/demo';
+import { DemoLogin } from './DemoLogin';
 import { LoginForm } from './LoginForm';
 
 export const metadata: Metadata = { title: 'Entrar' };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const demo = await isDemoMode();
+
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-brand-900 p-12 text-white lg:flex">
@@ -27,8 +31,12 @@ export default function LoginPage() {
       <div className="flex items-center justify-center bg-slate-50 px-4">
         <div className="card w-full max-w-sm p-8">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Entrar</h1>
-          <p className="mt-1 text-sm text-slate-500">Use a conta criada pelo administrador da loja.</p>
-          <LoginForm />
+          <p className="mt-1 text-sm text-slate-500">
+            {demo
+              ? 'Escolha um perfil para conhecer o sistema. Não precisa de cadastro.'
+              : 'Use a conta criada pelo administrador da loja.'}
+          </p>
+          {demo ? <DemoLogin /> : <LoginForm />}
         </div>
       </div>
     </main>
